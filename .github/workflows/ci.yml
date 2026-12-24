@@ -1,0 +1,35 @@
+name: Dry Lab CI
+
+on:
+  push:
+    branches: ["feat/modular-drylab-and-benchmarks", "main"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install "cobra>=0.30.0" pytest ruff black
+
+      - name: Lint with ruff
+        run: ruff check sysbio_drylab tests/test_cobrapy_ops.py
+
+      - name: Check formatting with black
+        run: black --check sysbio_drylab tests/test_cobrapy_ops.py
+
+      - name: Run pytest
+        run: pytest -v
