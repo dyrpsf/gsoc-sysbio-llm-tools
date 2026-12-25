@@ -14,6 +14,15 @@ __all__ = [
 
 try:
     from sysbio_drylab.adapters import CobrapyToolHandler as CobrapyToolHandler
+    from sysbio_drylab.benchmark import BenchmarkTask as BenchmarkTask
+    from sysbio_drylab.benchmark import apply_reaction_edits as apply_reaction_edits
+    from sysbio_drylab.benchmark import (
+        build_default_benchmark_suite as build_default_benchmark_suite,
+    )
+    from sysbio_drylab.benchmark import evaluate_suite as evaluate_suite
+    from sysbio_drylab.benchmark import grade_task_submission as grade_task_submission
+    from sysbio_drylab.benchmark import load_sbml_benchmark_task as load_sbml_benchmark_task
+    from sysbio_drylab.benchmark import run_reference_benchmark as run_reference_benchmark
     from sysbio_drylab.cobrapy_ops import ModelRegistry as ModelRegistry
     from sysbio_drylab.cobrapy_ops import gene_knockout as gene_knockout
     from sysbio_drylab.cobrapy_ops import get_model_stats as get_model_stats
@@ -30,12 +39,20 @@ except ModuleNotFoundError as exc:
     if exc.name not in {
         "cobra",
         "sysbio_drylab.adapters",
+        "sysbio_drylab.benchmark",
         "sysbio_drylab.cobrapy_ops",
         "sysbio_drylab.qc_feedback",
     }:
         raise
 else:
     __all__ += [
+        "BenchmarkTask",
+        "apply_reaction_edits",
+        "build_default_benchmark_suite",
+        "evaluate_suite",
+        "grade_task_submission",
+        "load_sbml_benchmark_task",
+        "run_reference_benchmark",
         "CobrapyToolHandler",
         "ModelRegistry",
         "check_annotations",

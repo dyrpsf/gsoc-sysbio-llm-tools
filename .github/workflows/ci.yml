@@ -33,6 +33,7 @@ jobs:
           tests/test_qc_feedback.py
           tests/test_adapters.py
           tests/test_skills_docs.py
+          tests/test_benchmark.py
           mcp-servers/cobrapy-server/server.py
           mcp-servers/memote-server/server.py
 
@@ -44,6 +45,7 @@ jobs:
           tests/test_qc_feedback.py
           tests/test_adapters.py
           tests/test_skills_docs.py
+          tests/test_benchmark.py
           mcp-servers/cobrapy-server/server.py
           mcp-servers/memote-server/server.py
 
