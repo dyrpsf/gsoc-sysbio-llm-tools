@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # 1. Graph Database
   neo4j:
@@ -29,7 +27,8 @@ services:
   # 3. Tool: COBRApy Server
   cobrapy-mcp:
     build:
-      context: ./mcp-servers/cobrapy-server
+      context: .
+      dockerfile: mcp-servers/cobrapy-server/Dockerfile
     container_name: cobrapy-mcp
     ports:
       - "5001:5001"
@@ -40,7 +39,8 @@ services:
   # 4. Tool: MEMOTE Server
   memote-mcp:
     build:
-      context: ./mcp-servers/memote-server
+      context: .
+      dockerfile: mcp-servers/memote-server/Dockerfile
     container_name: memote-mcp
     ports:
       - "5002:5002"

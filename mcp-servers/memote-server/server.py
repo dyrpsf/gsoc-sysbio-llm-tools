@@ -1,49 +1,60 @@
-import traceback
+"""MEMOTE FastMCP Server — thin adapter over sysbio_drylab.memote_parser."""
+
+from __future__ import annotations
+
+import os
+from typing import Any
+
 from fastmcp import FastMCP
 from starlette.requests import Request
 from starlette.responses import JSONResponse
-from memote_filter import extract_actionable_errors
 
-# Initialize the FastMCP server
+from sysbio_drylab.memote_parser import parse_memote_report
+
 mcp = FastMCP("memote-mcp")
 
-# ============================================================================
-# Docker Health & Legacy Routes (Standard HTTP)
-# ============================================================================
 
 @mcp.custom_route("/health", methods=["GET"])
 async def health_check(request: Request) -> JSONResponse:
     """Health check for Docker orchestration."""
-    return JSONResponse({"status": "healthy", "service": "memote-mcp-server"})
+    return JSONResponse(
+        {
+            "status": "healthy",
+            "service": "memote-mcp-server",
+            "version": "0.2.0",
+        }
+    )
+
 
 @mcp.custom_route("/mcp/memote/filter", methods=["POST"])
 async def filter_memote_route(request: Request) -> JSONResponse:
-    """Legacy POST endpoint to match existing SKILLS.md instructions."""
+    """Legacy POST endpoint returning prioritized, context-safe MEMOTE feedback."""
     try:
         raw_report = await request.json()
-        if not raw_report:
+        if not isinstance(raw_report, dict) or not raw_report:
             return JSONResponse({"error": "No JSON payload provided."}, status_code=400)
-        
-        optimized_report = extract_actionable_errors(raw_report)
-        return JSONResponse({"status": "success", "data": optimized_report})
-    except Exception as e:
-        return JSONResponse({"error": str(e)}, status_code=500)
 
-# ============================================================================
-# LLM Tools (MCP Protocol)
-# ============================================================================
+        max_items = int(request.query_params.get("max_items", "5"))
+        optimized_report = parse_memote_report(raw_report, max_items=max_items)
+        return JSONResponse({"status": "success", "data": optimized_report})
+    except Exception as exc:
+        return JSONResponse({"error": str(exc)}, status_code=500)
+
 
 @mcp.tool()
-def filter_memote_report(raw_report: dict) -> dict:
-    """
-    Accepts a raw MEMOTE JSON report (as a dictionary) and applies smart truncation.
-    Returns only the actionable errors to protect the LLM context window.
-    """
+def filter_memote_report(raw_report: dict[str, Any], max_items: int = 5) -> dict[str, Any]:
+    """Parse a raw MEMOTE JSON dict into prioritized, context-safe QC feedback."""
     try:
-        return extract_actionable_errors(raw_report)
-    except Exception as e:
-        return {"error": str(e), "traceback": traceback.format_exc()}
+        return parse_memote_report(raw_report, max_items=max_items)
+    except Exception as exc:
+        return {"error": str(exc)}
 
-if __name__ == '__main__':
-    print("Starting FastMCP MEMOTE Server on port 5002...")
-    mcp.run(transport="sse", host="0.0.0.0", port=5002)
+
+if __name__ == "__main__":
+    transport = os.getenv("MCP_TRANSPORT", "sse")
+    if transport == "stdio":
+        mcp.run(transport="stdio")
+    else:
+        host = os.getenv("HOST", "0.0.0.0")
+        port = int(os.getenv("PORT", "5002"))
+        mcp.run(transport=transport, host=host, port=port)

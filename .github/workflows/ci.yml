@@ -26,10 +26,24 @@ jobs:
           pip install "cobra>=0.30.0" pytest ruff black
 
       - name: Lint with ruff
-        run: ruff check sysbio_drylab tests/test_cobrapy_ops.py tests/test_qc_feedback.py
+        run: >
+          ruff check
+          sysbio_drylab
+          tests/test_cobrapy_ops.py
+          tests/test_qc_feedback.py
+          tests/test_adapters.py
+          mcp-servers/cobrapy-server/server.py
+          mcp-servers/memote-server/server.py
 
       - name: Check formatting with black
-        run: black --check sysbio_drylab tests/test_cobrapy_ops.py tests/test_qc_feedback.py
+        run: >
+          black --check
+          sysbio_drylab
+          tests/test_cobrapy_ops.py
+          tests/test_qc_feedback.py
+          tests/test_adapters.py
+          mcp-servers/cobrapy-server/server.py
+          mcp-servers/memote-server/server.py
 
       - name: Run pytest
         run: pytest -v
