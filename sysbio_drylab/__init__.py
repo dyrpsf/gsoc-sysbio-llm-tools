@@ -30,6 +30,15 @@ try:
     from sysbio_drylab.cobrapy_ops import optimize_model as optimize_model
     from sysbio_drylab.cobrapy_ops import run_fva as run_fva
     from sysbio_drylab.cobrapy_ops import safe_objective_value as safe_objective_value
+    from sysbio_drylab.harness import ClosedLoopDryLabHarness as ClosedLoopDryLabHarness
+    from sysbio_drylab.harness import HeuristicRepairProposer as HeuristicRepairProposer
+    from sysbio_drylab.harness import WorldModelState as WorldModelState
+    from sysbio_drylab.harness import (
+        measure_context_compression as measure_context_compression,
+    )
+    from sysbio_drylab.harness import (
+        serialize_reactions_compact as serialize_reactions_compact,
+    )
     from sysbio_drylab.qc_feedback import check_annotations as check_annotations
     from sysbio_drylab.qc_feedback import check_growth_and_atpm as check_growth_and_atpm
     from sysbio_drylab.qc_feedback import compare_qc_reports as compare_qc_reports
@@ -41,6 +50,7 @@ except ModuleNotFoundError as exc:
         "sysbio_drylab.adapters",
         "sysbio_drylab.benchmark",
         "sysbio_drylab.cobrapy_ops",
+        "sysbio_drylab.harness",
         "sysbio_drylab.qc_feedback",
     }:
         raise
@@ -50,6 +60,11 @@ else:
         "apply_reaction_edits",
         "build_default_benchmark_suite",
         "evaluate_suite",
+        "ClosedLoopDryLabHarness",
+        "HeuristicRepairProposer",
+        "WorldModelState",
+        "measure_context_compression",
+        "serialize_reactions_compact",
         "grade_task_submission",
         "load_sbml_benchmark_task",
         "run_reference_benchmark",
