@@ -56,8 +56,9 @@ class LLMConfig:
     api_key: str
     base_url: str
     model: str
-    temperature: float = 0.0
-    timeout_seconds: float = 60.0
+    temperature: float | None = None
+    reasoning_effort: str | None = None
+    timeout_seconds: float = 90.0
 
 
 def resolve_llm_config(
@@ -65,8 +66,9 @@ def resolve_llm_config(
     api_key: str | None = None,
     base_url: str | None = None,
     model: str | None = None,
-    temperature: float = 0.0,
-    timeout_seconds: float = 60.0,
+    temperature: float | None = None,
+    reasoning_effort: str | None = None,
+    timeout_seconds: float = 90.0,
 ) -> LLMConfig:
     """Resolve endpoint credentials from explicit args or environment variables."""
     env_llm_key = os.getenv("LLM_API_KEY", "").strip()
@@ -81,7 +83,7 @@ def resolve_llm_config(
         if using_gemini
         else "https://api.openai.com/v1"
     )
-    default_model = "gemini-2.5-flash" if using_gemini else "gpt-4o-mini"
+    default_model = "gemini-3.5-flash-lite" if using_gemini else "gpt-4o-mini"
 
     resolved_url = (base_url or os.getenv("LLM_BASE_URL") or default_url).rstrip("/")
     resolved_model = (model or os.getenv("LLM_MODEL") or default_model).strip()
@@ -91,6 +93,7 @@ def resolve_llm_config(
         base_url=resolved_url,
         model=resolved_model,
         temperature=temperature,
+        reasoning_effort=reasoning_effort,
         timeout_seconds=timeout_seconds,
     )
 
@@ -241,7 +244,9 @@ class LLMRepairProposer:
         self._http_client = http_client
 
         self.total_calls = 0
+        self.api_errors = 0
         self.parse_failures = 0
+        self.last_error: str | None = None
         self.prompt_tokens = 0
         self.completion_tokens = 0
         self.total_tokens = 0
@@ -263,14 +268,17 @@ class LLMRepairProposer:
             "Authorization": f"Bearer {self.config.api_key}",
             "Content-Type": "application/json",
         }
-        body = {
+        body: dict[str, Any] = {
             "model": self.config.model,
-            "temperature": self.config.temperature,
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
         }
+        if self.config.temperature is not None:
+            body["temperature"] = self.config.temperature
+        if self.config.reasoning_effort is not None:
+            body["reasoning_effort"] = self.config.reasoning_effort
 
         if self._http_client is not None:
             response = self._http_client.post(url, headers=headers, json=body)
@@ -309,11 +317,18 @@ class LLMRepairProposer:
                 raw_text, usage = self._completion_fn(system_prompt, user_prompt)
             else:
                 raw_text, usage = self._call_chat_completions(system_prompt, user_prompt)
+        except httpx.HTTPStatusError as exc:
+            detail = exc.response.text[:300].strip()
+            err_msg = f"HTTP {exc.response.status_code}: {detail}"
+            self.api_errors += 1
+            self.last_error = err_msg
+            self.call_logs.append({"model_id": model.id, "ok": False, "error": err_msg})
+            return []
         except Exception as exc:
-            self.parse_failures += 1
-            self.call_logs.append(
-                {"model_id": model.id, "ok": False, "error": f"api_error: {exc}"}
-            )
+            err_msg = f"{type(exc).__name__}: {exc}"
+            self.api_errors += 1
+            self.last_error = err_msg
+            self.call_logs.append({"model_id": model.id, "ok": False, "error": err_msg})
             return []
 
         self.prompt_tokens += int(usage.get("prompt_tokens", 0))
@@ -346,7 +361,9 @@ class LLMRepairProposer:
             "model": self.config.model,
             "base_url": self.config.base_url,
             "total_calls": self.total_calls,
+            "api_errors": self.api_errors,
             "parse_failures": self.parse_failures,
+            "last_error": self.last_error,
             "prompt_tokens": self.prompt_tokens,
             "completion_tokens": self.completion_tokens,
             "total_tokens": self.total_tokens,
@@ -384,8 +401,11 @@ def format_benchmark_markdown(
             f"{telemetry['total_tokens']} total tokens "
             f"({telemetry['prompt_tokens']} prompt / "
             f"{telemetry['completion_tokens']} completion), "
+            f"{telemetry.get('api_errors', 0)} API error(s), "
             f"{telemetry['parse_failures']} parse failure(s)."
         )
+        if telemetry.get("last_error"):
+            lines.append(f"**Last API Error:** `{telemetry['last_error']}`")
     return "\n".join(lines)
 
 
@@ -427,6 +447,18 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--model", default=None, help="Override LLM model name.")
     parser.add_argument("--base-url", default=None, help="Override OpenAI-compat base URL.")
     parser.add_argument(
+        "--reasoning-effort",
+        default=None,
+        choices=["minimal", "low", "medium", "high"],
+        help="Optional reasoning_effort for thinking models (e.g., low for gemini-3.8-flash).",
+    )
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=90.0,
+        help="HTTP timeout per LLM call in seconds.",
+    )
+    parser.add_argument(
         "--max-iterations",
         type=int,
         default=5,
@@ -438,7 +470,12 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps(_preview_dry_run(), indent=2))
         return
 
-    config = resolve_llm_config(model=args.model, base_url=args.base_url)
+    config = resolve_llm_config(
+        model=args.model,
+        base_url=args.base_url,
+        reasoning_effort=args.reasoning_effort,
+        timeout_seconds=args.timeout,
+    )
     proposer = LLMRepairProposer(config=config)
     harness = ClosedLoopDryLabHarness(proposer=proposer)
     report = harness.run_on_benchmark_suite(

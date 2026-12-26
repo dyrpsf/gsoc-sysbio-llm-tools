@@ -70,7 +70,9 @@ class TestLLMConfigAndPrompt:
         cfg = resolve_llm_config()
         assert cfg.api_key == "test-gemini-key"
         assert "generativelanguage.googleapis.com" in cfg.base_url
-        assert cfg.model == "gemini-2.5-flash"
+        assert cfg.model == "gemini-3.5-flash-lite"
+        assert cfg.temperature is None
+        assert cfg.reasoning_effort is None
 
     def test_prompt_includes_rejected_attempts_and_compact_context(self):
         tasks = {t.task_id: t for t in build_default_benchmark_suite()}
@@ -164,6 +166,7 @@ class TestLLMProposerIntegration:
             api_key="dummy-key",
             base_url="https://mock.llm.local/v1",
             model="mock-gemini",
+            reasoning_effort="low",
         )
         proposer = LLMRepairProposer(config=config, http_client=client)
         harness = ClosedLoopDryLabHarness(proposer=proposer)
@@ -175,6 +178,9 @@ class TestLLMProposerIntegration:
         assert result["iterations"] == 2
         assert len(result["rejected_attempts"]) == 1
         assert len(seen_bodies) == 2
+        # Confirm temperature is omitted when None and reasoning_effort is forwarded
+        assert "temperature" not in seen_bodies[0]
+        assert seen_bodies[0]["reasoning_effort"] == "low"
         # Confirm second LLM call received the first rejection in its user prompt
         second_user_msg = seen_bodies[1]["messages"][1]["content"]
         assert "ATPS4r" in second_user_msg
@@ -182,6 +188,8 @@ class TestLLMProposerIntegration:
 
         telemetry = proposer.telemetry()
         assert telemetry["total_calls"] == 2
+        assert telemetry["api_errors"] == 0
+        assert telemetry["last_error"] is None
         assert telemetry["prompt_tokens"] == 660
         assert telemetry["completion_tokens"] == 75
         assert telemetry["total_tokens"] == 735
@@ -195,6 +203,31 @@ class TestLLMProposerIntegration:
             },
         )
         assert graded["passed"] is True
+
+    def test_http_status_error_is_tracked_separately_from_parse_failures(self):
+        tasks = {t.task_id: t for t in build_default_benchmark_suite()}
+        task = tasks["case_02_atp_egc_remediation"]
+
+        def error_handler(_request: httpx.Request) -> httpx.Response:
+            return httpx.Response(404, text='{"error": {"message": "Model not found"}}')
+
+        client = httpx.Client(transport=httpx.MockTransport(error_handler))
+        config = LLMConfig(
+            api_key="dummy-key",
+            base_url="https://mock.llm.local/v1",
+            model="retired-model",
+        )
+        proposer = LLMRepairProposer(config=config, http_client=client)
+        harness = ClosedLoopDryLabHarness(proposer=proposer)
+
+        result = harness.run(task.model, max_iterations=2)
+        client.close()
+
+        assert result["status"] == "unresolved"
+        assert proposer.api_errors == 1
+        assert proposer.parse_failures == 0
+        assert proposer.last_error is not None
+        assert "HTTP 404" in proposer.last_error
 
     def test_markdown_scorecard_renders_tasks_and_telemetry(self):
         fake_report = {
@@ -216,28 +249,37 @@ class TestLLMProposerIntegration:
         md = format_benchmark_markdown(
             fake_report,
             telemetry={
-                "model": "gemini-2.5-flash",
+                "model": "gemini-3.5-flash-lite",
                 "total_calls": 1,
                 "total_tokens": 500,
                 "prompt_tokens": 450,
                 "completion_tokens": 50,
+                "api_errors": 0,
                 "parse_failures": 0,
+                "last_error": None,
             },
         )
         assert "| `case_02_atp_egc_remediation` |" in md
         assert "**Pass Rate:** 1/1 (100.0%)" in md
-        assert "gemini-2.5-flash" in md
+        assert "gemini-3.5-flash-lite" in md
+        assert "0 API error(s)" in md
 
     def test_missing_api_key_records_error_without_crashing_harness(self):
         tasks = {t.task_id: t for t in build_default_benchmark_suite()}
         task = tasks["case_02_atp_egc_remediation"]
 
         proposer = LLMRepairProposer(
-            config=LLMConfig(api_key="", base_url="https://example.invalid/v1", model="x")
+            config=LLMConfig(
+                api_key="",
+                base_url="https://example.invalid/v1",
+                model="x",
+            )
         )
         harness = ClosedLoopDryLabHarness(proposer=proposer)
         result = harness.run(task.model, max_iterations=2)
 
         assert result["status"] == "unresolved"
-        assert proposer.parse_failures == 1
+        assert proposer.api_errors == 1
+        assert proposer.parse_failures == 0
+        assert proposer.last_error is not None
         assert pytest.approx(proposer.total_tokens) == 0
