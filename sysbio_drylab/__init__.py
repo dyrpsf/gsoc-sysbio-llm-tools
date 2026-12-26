@@ -39,6 +39,16 @@ try:
     from sysbio_drylab.harness import (
         serialize_reactions_compact as serialize_reactions_compact,
     )
+    from sysbio_drylab.llm_proposer import LLMConfig as LLMConfig
+    from sysbio_drylab.llm_proposer import LLMRepairProposer as LLMRepairProposer
+    from sysbio_drylab.llm_proposer import build_repair_prompt as build_repair_prompt
+    from sysbio_drylab.llm_proposer import (
+        format_benchmark_markdown as format_benchmark_markdown,
+    )
+    from sysbio_drylab.llm_proposer import (
+        parse_llm_edits_response as parse_llm_edits_response,
+    )
+    from sysbio_drylab.llm_proposer import resolve_llm_config as resolve_llm_config
     from sysbio_drylab.qc_feedback import check_annotations as check_annotations
     from sysbio_drylab.qc_feedback import check_growth_and_atpm as check_growth_and_atpm
     from sysbio_drylab.qc_feedback import compare_qc_reports as compare_qc_reports
@@ -51,6 +61,7 @@ except ModuleNotFoundError as exc:
         "sysbio_drylab.benchmark",
         "sysbio_drylab.cobrapy_ops",
         "sysbio_drylab.harness",
+        "sysbio_drylab.llm_proposer",
         "sysbio_drylab.qc_feedback",
     }:
         raise
@@ -81,4 +92,10 @@ else:
         "run_fva",
         "run_model_qc",
         "safe_objective_value",
+        "LLMConfig",
+        "LLMRepairProposer",
+        "build_repair_prompt",
+        "format_benchmark_markdown",
+        "parse_llm_edits_response",
+        "resolve_llm_config",
     ]

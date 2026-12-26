@@ -1,0 +1,243 @@
+"""Offline tests for sysbio_drylab.llm_proposer."""
+
+from __future__ import annotations
+
+import json
+
+import httpx
+import pytest
+
+from sysbio_drylab.benchmark import build_default_benchmark_suite, grade_task_submission
+from sysbio_drylab.harness import ClosedLoopDryLabHarness, WorldModelState
+from sysbio_drylab.llm_proposer import (
+    LLMConfig,
+    LLMRepairProposer,
+    build_repair_prompt,
+    format_benchmark_markdown,
+    parse_llm_edits_response,
+    resolve_llm_config,
+)
+from sysbio_drylab.qc_feedback import run_model_qc
+
+
+class TestResponseParser:
+    def test_parses_markdown_fenced_json_with_commentary(self):
+        raw = (
+            "Here is the targeted fix for the transhydrogenase EGC:\n"
+            "```json\n"
+            '{"reasoning": "Restrict THD2 reverse flux", '
+            '"edits": [{"reaction_id": "THD2", "lower_bound": 0.0}]}\n'
+            "```\n"
+        )
+        parsed = parse_llm_edits_response(raw)
+        assert parsed["ok"] is True
+        assert parsed["reasoning"] == "Restrict THD2 reverse flux"
+        assert parsed["edits"] == [{"reaction_id": "THD2", "lower_bound": 0.0}]
+        assert parsed["skipped_malformed"] == 0
+
+    def test_filters_malformed_bounds_and_invalid_entries(self):
+        raw = json.dumps(
+            {
+                "reasoning": "Mixed valid and invalid",
+                "edits": [
+                    {"reaction_id": "THD2", "lower_bound": 0.0},
+                    {"reaction_id": "BAD_BOOL", "lower_bound": True},
+                    {"reaction_id": "NO_BOUNDS"},
+                    {"reaction_id": "", "lower_bound": 0.0},
+                    "not-a-dict",
+                ],
+            }
+        )
+        parsed = parse_llm_edits_response(raw)
+        assert parsed["ok"] is True
+        assert parsed["edits"] == [{"reaction_id": "THD2", "lower_bound": 0.0}]
+        assert parsed["skipped_malformed"] == 4
+
+    def test_handles_non_json_output_gracefully(self):
+        parsed = parse_llm_edits_response("I am not sure what to edit.")
+        assert parsed["ok"] is False
+        assert parsed["edits"] == []
+
+
+class TestLLMConfigAndPrompt:
+    def test_resolve_config_prefers_gemini_when_only_gemini_key_set(self, monkeypatch):
+        monkeypatch.delenv("LLM_API_KEY", raising=False)
+        monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+        monkeypatch.delenv("LLM_BASE_URL", raising=False)
+        monkeypatch.delenv("LLM_MODEL", raising=False)
+        monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+
+        cfg = resolve_llm_config()
+        assert cfg.api_key == "test-gemini-key"
+        assert "generativelanguage.googleapis.com" in cfg.base_url
+        assert cfg.model == "gemini-2.5-flash"
+
+    def test_prompt_includes_rejected_attempts_and_compact_context(self):
+        tasks = {t.task_id: t for t in build_default_benchmark_suite()}
+        task = tasks["case_03_proton_pump_egc_remediation"]
+        qc = run_model_qc(task.model)
+
+        world = WorldModelState(
+            model_id=task.model.id,
+            check_growth=True,
+            baseline_qc=qc,
+            current_qc=qc,
+            compact_context="THD2: ... [-1000, 1000]",
+            rejected_attempts=[
+                {
+                    "iteration": 1,
+                    "edits": [{"reaction_id": "ATPS4r", "upper_bound": 0.0}],
+                    "reason": "growth_preserved=False",
+                }
+            ],
+        )
+        sys_p, usr_p = build_repair_prompt(task.model, world)
+        assert "P1_EGC" in sys_p
+        assert "ATPS4r" in usr_p
+        assert "growth_preserved=False" in usr_p
+        assert "THD2: ... [-1000, 1000]" in usr_p
+
+
+class TestLLMProposerIntegration:
+    def test_mock_http_transport_retries_after_rejection_and_tracks_tokens(self):
+        tasks = {t.task_id: t for t in build_default_benchmark_suite()}
+        task = tasks["case_03_proton_pump_egc_remediation"]
+
+        responses = [
+            # Attempt 1: lazy ATPS4r knockout -> rejected by Critic
+            {
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "reasoning": "Block ATP synthase",
+                                    "edits": [
+                                        {
+                                            "reaction_id": "ATPS4r",
+                                            "lower_bound": 0.0,
+                                            "upper_bound": 0.0,
+                                        }
+                                    ],
+                                }
+                            )
+                        }
+                    }
+                ],
+                "usage": {
+                    "prompt_tokens": 300,
+                    "completion_tokens": 40,
+                    "total_tokens": 340,
+                },
+            },
+            # Attempt 2: sees rejection in prompt, proposes targeted THD2 fix
+            {
+                "choices": [
+                    {
+                        "message": {
+                            "content": (
+                                "```json\n"
+                                '{"reasoning": "Restrict reverse THD2", '
+                                '"edits": [{"reaction_id": "THD2", "lower_bound": 0.0}]}\n'
+                                "```"
+                            )
+                        }
+                    }
+                ],
+                "usage": {
+                    "prompt_tokens": 360,
+                    "completion_tokens": 35,
+                    "total_tokens": 395,
+                },
+            },
+        ]
+        seen_bodies: list[dict] = []
+
+        def mock_handler(request: httpx.Request) -> httpx.Response:
+            body = json.loads(request.content.decode("utf-8"))
+            seen_bodies.append(body)
+            idx = len(seen_bodies) - 1
+            return httpx.Response(200, json=responses[idx])
+
+        client = httpx.Client(transport=httpx.MockTransport(mock_handler))
+        config = LLMConfig(
+            api_key="dummy-key",
+            base_url="https://mock.llm.local/v1",
+            model="mock-gemini",
+        )
+        proposer = LLMRepairProposer(config=config, http_client=client)
+        harness = ClosedLoopDryLabHarness(proposer=proposer)
+
+        result = harness.run(task.model, max_iterations=4)
+        client.close()
+
+        assert result["status"] == "remediated"
+        assert result["iterations"] == 2
+        assert len(result["rejected_attempts"]) == 1
+        assert len(seen_bodies) == 2
+        # Confirm second LLM call received the first rejection in its user prompt
+        second_user_msg = seen_bodies[1]["messages"][1]["content"]
+        assert "ATPS4r" in second_user_msg
+        assert "growth_preserved=False" in second_user_msg
+
+        telemetry = proposer.telemetry()
+        assert telemetry["total_calls"] == 2
+        assert telemetry["prompt_tokens"] == 660
+        assert telemetry["completion_tokens"] == 75
+        assert telemetry["total_tokens"] == 735
+        assert telemetry["parse_failures"] == 0
+
+        graded = grade_task_submission(
+            task,
+            {
+                "egc_detected": result["egc_detected_initial"],
+                "edits": result["accepted_edits"],
+            },
+        )
+        assert graded["passed"] is True
+
+    def test_markdown_scorecard_renders_tasks_and_telemetry(self):
+        fake_report = {
+            "total_qc_tasks": 1,
+            "passed_qc_tasks": 1,
+            "pass_rate": 1.0,
+            "tasks": [
+                {
+                    "task_id": "case_02_atp_egc_remediation",
+                    "status": "remediated",
+                    "passed": True,
+                    "iterations": 1,
+                    "accepted_edits_count": 1,
+                    "rejected_attempts_count": 0,
+                    "elapsed_seconds": 0.42,
+                }
+            ],
+        }
+        md = format_benchmark_markdown(
+            fake_report,
+            telemetry={
+                "model": "gemini-2.5-flash",
+                "total_calls": 1,
+                "total_tokens": 500,
+                "prompt_tokens": 450,
+                "completion_tokens": 50,
+                "parse_failures": 0,
+            },
+        )
+        assert "| `case_02_atp_egc_remediation` |" in md
+        assert "**Pass Rate:** 1/1 (100.0%)" in md
+        assert "gemini-2.5-flash" in md
+
+    def test_missing_api_key_records_error_without_crashing_harness(self):
+        tasks = {t.task_id: t for t in build_default_benchmark_suite()}
+        task = tasks["case_02_atp_egc_remediation"]
+
+        proposer = LLMRepairProposer(
+            config=LLMConfig(api_key="", base_url="https://example.invalid/v1", model="x")
+        )
+        harness = ClosedLoopDryLabHarness(proposer=proposer)
+        result = harness.run(task.model, max_iterations=2)
+
+        assert result["status"] == "unresolved"
+        assert proposer.parse_failures == 1
+        assert pytest.approx(proposer.total_tokens) == 0
