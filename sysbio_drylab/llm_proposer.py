@@ -13,6 +13,7 @@ import math
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import cobra
@@ -409,6 +410,31 @@ def format_benchmark_markdown(
     return "\n".join(lines)
 
 
+def export_evaluation_artifacts(
+    output_dir: str | Path,
+    name_prefix: str,
+    report: dict[str, Any],
+    *,
+    telemetry: dict[str, Any] | None = None,
+) -> dict[str, str]:
+    """Persist structured JSON report and Markdown scorecard to disk."""
+    out_path = Path(output_dir)
+    out_path.mkdir(parents=True, exist_ok=True)
+
+    json_file = out_path / f"{name_prefix}_report.json"
+    md_file = out_path / f"{name_prefix}_scorecard.md"
+
+    payload: dict[str, Any] = {"report": report}
+    if telemetry is not None:
+        payload["telemetry"] = telemetry
+
+    json_file.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    md_text = format_benchmark_markdown(report, telemetry=telemetry) + "\n"
+    md_file.write_text(md_text, encoding="utf-8")
+
+    return {"json_path": str(json_file), "markdown_path": str(md_file)}
+
+
 def _preview_dry_run() -> dict[str, Any]:
     """Build prompts for all QC benchmark tasks offline and estimate token sizes."""
     tasks = [t for t in build_default_benchmark_suite() if t.category == "qc_remediation"]
@@ -435,14 +461,19 @@ def _preview_dry_run() -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> None:
-    """CLI entrypoint for offline prompt preview or live LLM evaluation."""
+    """CLI entrypoint for offline preview, heuristic run, or live LLM evaluation."""
     parser = argparse.ArgumentParser(
-        description="Run or dry-run the LLM repair proposer on the QC benchmark suite."
+        description="Run or dry-run the repair harness on the e_coli_core QC benchmark suite."
     )
     parser.add_argument(
         "--live",
         action="store_true",
         help="Execute live LLM calls using LLM_API_KEY / GEMINI_API_KEY / OPENAI_API_KEY.",
+    )
+    parser.add_argument(
+        "--heuristic",
+        action="store_true",
+        help="Run the offline HeuristicRepairProposer and render a scorecard.",
     )
     parser.add_argument("--model", default=None, help="Override LLM model name.")
     parser.add_argument("--base-url", default=None, help="Override OpenAI-compat base URL.")
@@ -464,25 +495,51 @@ def main(argv: list[str] | None = None) -> None:
         default=5,
         help="Max closed-loop repair iterations per task.",
     )
+    parser.add_argument(
+        "--export-dir",
+        default=None,
+        help="Optional directory to write JSON and Markdown evaluation artifacts.",
+    )
     args = parser.parse_args(argv)
 
-    if not args.live:
+    if not args.live and not args.heuristic:
         print(json.dumps(_preview_dry_run(), indent=2))
         return
 
-    config = resolve_llm_config(
-        model=args.model,
-        base_url=args.base_url,
-        reasoning_effort=args.reasoning_effort,
-        timeout_seconds=args.timeout,
-    )
-    proposer = LLMRepairProposer(config=config)
-    harness = ClosedLoopDryLabHarness(proposer=proposer)
-    report = harness.run_on_benchmark_suite(
-        max_iterations=args.max_iterations,
-        measure_compression=True,
-    )
-    print(format_benchmark_markdown(report, telemetry=proposer.telemetry()))
+    telemetry: dict[str, Any] | None = None
+    if args.live:
+        config = resolve_llm_config(
+            model=args.model,
+            base_url=args.base_url,
+            reasoning_effort=args.reasoning_effort,
+            timeout_seconds=args.timeout,
+        )
+        proposer = LLMRepairProposer(config=config)
+        harness = ClosedLoopDryLabHarness(proposer=proposer)
+        report = harness.run_on_benchmark_suite(
+            max_iterations=args.max_iterations,
+            measure_compression=True,
+        )
+        telemetry = proposer.telemetry()
+        prefix = f"ecoli_core_live_{config.model.replace('/', '_')}"
+    else:
+        harness = ClosedLoopDryLabHarness()
+        report = harness.run_on_benchmark_suite(
+            max_iterations=args.max_iterations,
+            measure_compression=True,
+        )
+        prefix = "ecoli_core_heuristic"
+
+    print(format_benchmark_markdown(report, telemetry=telemetry))
+
+    if args.export_dir:
+        paths = export_evaluation_artifacts(
+            args.export_dir,
+            prefix,
+            report,
+            telemetry=telemetry,
+        )
+        print(f"\nExported artifacts: {paths}")
 
 
 if __name__ == "__main__":

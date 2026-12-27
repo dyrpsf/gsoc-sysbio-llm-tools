@@ -11,7 +11,6 @@ from __future__ import annotations
 import argparse
 import functools
 import json
-from pathlib import Path
 from typing import Any
 
 import cobra
@@ -26,6 +25,7 @@ from sysbio_drylab.cobrapy_ops import gene_knockout, optimize_model
 from sysbio_drylab.harness import ClosedLoopDryLabHarness
 from sysbio_drylab.llm_proposer import (
     LLMRepairProposer,
+    export_evaluation_artifacts,
     format_benchmark_markdown,
     resolve_llm_config,
 )
@@ -273,31 +273,6 @@ def run_genome_scale_reference_benchmark() -> dict[str, Any]:
         "oracle_policy": oracle_report,
         "lazy_baseline": lazy_report,
     }
-
-
-def export_evaluation_artifacts(
-    output_dir: str | Path,
-    name_prefix: str,
-    report: dict[str, Any],
-    *,
-    telemetry: dict[str, Any] | None = None,
-) -> dict[str, str]:
-    """Persist structured JSON report and Markdown scorecard to disk."""
-    out_path = Path(output_dir)
-    out_path.mkdir(parents=True, exist_ok=True)
-
-    json_file = out_path / f"{name_prefix}_report.json"
-    md_file = out_path / f"{name_prefix}_scorecard.md"
-
-    payload: dict[str, Any] = {"report": report}
-    if telemetry is not None:
-        payload["telemetry"] = telemetry
-
-    json_file.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    md_text = format_benchmark_markdown(report, telemetry=telemetry) + "\n"
-    md_file.write_text(md_text, encoding="utf-8")
-
-    return {"json_path": str(json_file), "markdown_path": str(md_file)}
 
 
 def main(argv: list[str] | None = None) -> None:

@@ -1,0 +1,77 @@
+{
+  "report": {
+    "total_qc_tasks": 4,
+    "passed_qc_tasks": 4,
+    "pass_rate": 1.0,
+    "tasks": [
+      {
+        "task_id": "gem_01_ijo1366_clean_qc",
+        "status": "clean",
+        "passed": true,
+        "iterations": 0,
+        "accepted_edits_count": 0,
+        "rejected_attempts_count": 0,
+        "compression": {
+          "raw_sbml_chars": 9894589,
+          "compact_context_chars": 120,
+          "compression_ratio": 82454.91,
+          "estimated_raw_tokens": 2473647,
+          "estimated_compact_tokens": 30,
+          "token_savings_percent": 100.0
+        },
+        "elapsed_seconds": 3.1343
+      },
+      {
+        "task_id": "gem_02_ijo1366_atp_egc",
+        "status": "remediated",
+        "passed": true,
+        "iterations": 1,
+        "accepted_edits_count": 1,
+        "rejected_attempts_count": 0,
+        "compression": {
+          "raw_sbml_chars": 9895317,
+          "compact_context_chars": 1547,
+          "compression_ratio": 6396.46,
+          "estimated_raw_tokens": 2473829,
+          "estimated_compact_tokens": 386,
+          "token_savings_percent": 99.98
+        },
+        "elapsed_seconds": 6.1343
+      },
+      {
+        "task_id": "gem_03_ijo1366_periplasmic_egc",
+        "status": "remediated",
+        "passed": true,
+        "iterations": 1,
+        "accepted_edits_count": 1,
+        "rejected_attempts_count": 0,
+        "compression": {
+          "raw_sbml_chars": 9894593,
+          "compact_context_chars": 1660,
+          "compression_ratio": 5960.6,
+          "estimated_raw_tokens": 2473648,
+          "estimated_compact_tokens": 415,
+          "token_savings_percent": 99.98
+        },
+        "elapsed_seconds": 12.4883
+      },
+      {
+        "task_id": "gem_04_ijo1366_atpm_restoration",
+        "status": "remediated",
+        "passed": true,
+        "iterations": 1,
+        "accepted_edits_count": 1,
+        "rejected_attempts_count": 0,
+        "compression": {
+          "raw_sbml_chars": 9894462,
+          "compact_context_chars": 581,
+          "compression_ratio": 17030.06,
+          "estimated_raw_tokens": 2473615,
+          "estimated_compact_tokens": 145,
+          "token_savings_percent": 99.99
+        },
+        "elapsed_seconds": 6.7104
+      }
+    ]
+  }
+}

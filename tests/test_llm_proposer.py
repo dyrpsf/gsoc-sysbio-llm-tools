@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import httpx
 import pytest
@@ -14,6 +15,7 @@ from sysbio_drylab.llm_proposer import (
     LLMRepairProposer,
     build_repair_prompt,
     format_benchmark_markdown,
+    main,
     parse_llm_edits_response,
     resolve_llm_config,
 )
@@ -283,3 +285,15 @@ class TestLLMProposerIntegration:
         assert proposer.parse_failures == 0
         assert proposer.last_error is not None
         assert pytest.approx(proposer.total_tokens) == 0
+
+    def test_cli_heuristic_mode_exports_ecoli_core_artifacts(self, tmp_path: Path):
+        main(["--heuristic", "--export-dir", str(tmp_path)])
+        json_file = tmp_path / "ecoli_core_heuristic_report.json"
+        md_file = tmp_path / "ecoli_core_heuristic_scorecard.md"
+        assert json_file.exists()
+        assert md_file.exists()
+
+        payload = json.loads(json_file.read_text(encoding="utf-8"))
+        assert payload["report"]["passed_qc_tasks"] == 5
+        assert payload["report"]["pass_rate"] == 1.0
+        assert "**Pass Rate:** 5/5 (100.0%)" in md_file.read_text(encoding="utf-8")

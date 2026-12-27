@@ -1,0 +1,60 @@
+{
+  "report": {
+    "total_qc_tasks": 4,
+    "passed_qc_tasks": 2,
+    "pass_rate": 0.5,
+    "tasks": [
+      {
+        "task_id": "gem_01_ijo1366_clean_qc",
+        "status": "clean",
+        "passed": true,
+        "iterations": 0,
+        "accepted_edits_count": 0,
+        "rejected_attempts_count": 0,
+        "compression": null,
+        "elapsed_seconds": 0.8718
+      },
+      {
+        "task_id": "gem_02_ijo1366_atp_egc",
+        "status": "unresolved",
+        "passed": false,
+        "iterations": 0,
+        "accepted_edits_count": 0,
+        "rejected_attempts_count": 0,
+        "compression": null,
+        "elapsed_seconds": 93.5236
+      },
+      {
+        "task_id": "gem_03_ijo1366_periplasmic_egc",
+        "status": "remediated",
+        "passed": true,
+        "iterations": 1,
+        "accepted_edits_count": 1,
+        "rejected_attempts_count": 0,
+        "compression": null,
+        "elapsed_seconds": 25.4876
+      },
+      {
+        "task_id": "gem_04_ijo1366_atpm_restoration",
+        "status": "unresolved",
+        "passed": false,
+        "iterations": 0,
+        "accepted_edits_count": 0,
+        "rejected_attempts_count": 0,
+        "compression": null,
+        "elapsed_seconds": 91.1133
+      }
+    ]
+  },
+  "telemetry": {
+    "model": "gemini-3.8-flash",
+    "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "total_calls": 3,
+    "api_errors": 2,
+    "parse_failures": 0,
+    "last_error": "ReadTimeout: The read operation timed out",
+    "prompt_tokens": 1223,
+    "completion_tokens": 171,
+    "total_tokens": 2008
+  }
+}

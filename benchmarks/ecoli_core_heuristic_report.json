@@ -1,0 +1,94 @@
+{
+  "report": {
+    "total_qc_tasks": 5,
+    "passed_qc_tasks": 5,
+    "pass_rate": 1.0,
+    "tasks": [
+      {
+        "task_id": "case_01_clean_qc",
+        "status": "clean",
+        "passed": true,
+        "iterations": 0,
+        "accepted_edits_count": 0,
+        "rejected_attempts_count": 0,
+        "compression": {
+          "raw_sbml_chars": 377257,
+          "compact_context_chars": 441,
+          "compression_ratio": 855.46,
+          "estimated_raw_tokens": 94314,
+          "estimated_compact_tokens": 110,
+          "token_savings_percent": 99.88
+        },
+        "elapsed_seconds": 0.1731
+      },
+      {
+        "task_id": "case_02_atp_egc_remediation",
+        "status": "remediated",
+        "passed": true,
+        "iterations": 1,
+        "accepted_edits_count": 1,
+        "rejected_attempts_count": 0,
+        "compression": {
+          "raw_sbml_chars": 377969,
+          "compact_context_chars": 1771,
+          "compression_ratio": 213.42,
+          "estimated_raw_tokens": 94492,
+          "estimated_compact_tokens": 442,
+          "token_savings_percent": 99.53
+        },
+        "elapsed_seconds": 0.2585
+      },
+      {
+        "task_id": "case_03_proton_pump_egc_remediation",
+        "status": "remediated",
+        "passed": true,
+        "iterations": 1,
+        "accepted_edits_count": 1,
+        "rejected_attempts_count": 0,
+        "compression": {
+          "raw_sbml_chars": 377261,
+          "compact_context_chars": 1890,
+          "compression_ratio": 199.61,
+          "estimated_raw_tokens": 94315,
+          "estimated_compact_tokens": 472,
+          "token_savings_percent": 99.5
+        },
+        "elapsed_seconds": 0.2944
+      },
+      {
+        "task_id": "case_04_atpm_restoration",
+        "status": "remediated",
+        "passed": true,
+        "iterations": 1,
+        "accepted_edits_count": 1,
+        "rejected_attempts_count": 0,
+        "compression": {
+          "raw_sbml_chars": 377130,
+          "compact_context_chars": 900,
+          "compression_ratio": 419.03,
+          "estimated_raw_tokens": 94282,
+          "estimated_compact_tokens": 225,
+          "token_savings_percent": 99.76
+        },
+        "elapsed_seconds": 0.2144
+      },
+      {
+        "task_id": "case_06_non_growth_model_qc",
+        "status": "clean",
+        "passed": true,
+        "iterations": 0,
+        "accepted_edits_count": 0,
+        "rejected_attempts_count": 0,
+        "compression": {
+          "raw_sbml_chars": 377254,
+          "compact_context_chars": 441,
+          "compression_ratio": 855.45,
+          "estimated_raw_tokens": 94313,
+          "estimated_compact_tokens": 110,
+          "token_savings_percent": 99.88
+        },
+        "elapsed_seconds": 0.1662
+      }
+    ]
+  }
+}
