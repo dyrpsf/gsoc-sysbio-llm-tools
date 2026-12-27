@@ -36,6 +36,7 @@ jobs:
           tests/test_benchmark.py
           tests/test_harness.py
           tests/test_llm_proposer.py
+          tests/test_genome_scale.py
           mcp-servers/cobrapy-server/server.py
           mcp-servers/memote-server/server.py
 
@@ -50,6 +51,7 @@ jobs:
           tests/test_benchmark.py
           tests/test_harness.py
           tests/test_llm_proposer.py
+          tests/test_genome_scale.py
           mcp-servers/cobrapy-server/server.py
           mcp-servers/memote-server/server.py
 

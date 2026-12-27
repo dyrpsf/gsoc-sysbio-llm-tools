@@ -30,6 +30,15 @@ try:
     from sysbio_drylab.cobrapy_ops import optimize_model as optimize_model
     from sysbio_drylab.cobrapy_ops import run_fva as run_fva
     from sysbio_drylab.cobrapy_ops import safe_objective_value as safe_objective_value
+    from sysbio_drylab.genome_scale import (
+        build_genome_scale_benchmark_suite as build_genome_scale_benchmark_suite,
+    )
+    from sysbio_drylab.genome_scale import (
+        export_evaluation_artifacts as export_evaluation_artifacts,
+    )
+    from sysbio_drylab.genome_scale import (
+        run_genome_scale_reference_benchmark as run_genome_scale_reference_benchmark,
+    )
     from sysbio_drylab.harness import ClosedLoopDryLabHarness as ClosedLoopDryLabHarness
     from sysbio_drylab.harness import HeuristicRepairProposer as HeuristicRepairProposer
     from sysbio_drylab.harness import WorldModelState as WorldModelState
@@ -60,6 +69,7 @@ except ModuleNotFoundError as exc:
         "sysbio_drylab.adapters",
         "sysbio_drylab.benchmark",
         "sysbio_drylab.cobrapy_ops",
+        "sysbio_drylab.genome_scale",
         "sysbio_drylab.harness",
         "sysbio_drylab.llm_proposer",
         "sysbio_drylab.qc_feedback",
@@ -98,4 +108,7 @@ else:
         "format_benchmark_markdown",
         "parse_llm_edits_response",
         "resolve_llm_config",
+        "build_genome_scale_benchmark_suite",
+        "export_evaluation_artifacts",
+        "run_genome_scale_reference_benchmark",
     ]
