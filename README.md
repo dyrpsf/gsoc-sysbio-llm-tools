@@ -62,7 +62,7 @@ All evaluation artifacts are exported in `benchmarks/`.
 | Suite | Proposer | QC Pass Rate | LLM Calls | Total Tokens | API / Parse Errors | SBML Compression |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
 | `e_coli_core` | Offline Heuristic | **5/5 (100.0%)** | — | — | — | **199.6x–855.5x** (99.50%–99.88%) |
-| `e_coli_core` | `gemini-3.5-flash-lite` | **5/5 (100.0%)** | 3 | 3,261 | 0 / 0 | **199.6x–855.5x** (99.50%–99.88%) |
+| `e_coli_core` | `gemini-3.5-flash-lite` | **5/5 (100.0%)** | 3 | 3,249 | 0 / 0 | **199.6x–855.5x** (99.50%–99.88%) |
 | `iJO1366` (9.89 MB XML) | Offline Heuristic | **4/4 (100.0%)** | — | — | — | **5,960.6x–82,454.9x** (99.98%–100.0%) |
 | `iJO1366` (9.89 MB XML) | `gemini-3.5-flash-lite` | **4/4 (100.0%)** | 3 | 3,414 | 0 / 0 | **5,960.6x–82,454.9x** (99.98%–100.0%) |
 | `iJO1366` (9.89 MB XML) | `gemini-3.8-flash` (`low`) | 2/4 (50.0%) | 3 | 2,008 | 2 timeouts / 0 | **5,960.6x–82,454.9x** (99.98%–100.0%) |
@@ -159,5 +159,5 @@ See `QUICKSTART.md` for additional Docker and Neo4j configuration details.
 
 ## Notes
 
-- `_sample-repo/` is preserved as reference material.
-- Detailed planning notes are tracked in `docs/GSOC_IMPLEMENTATION_PLAN.md`.
+- Reproducible JSON reports and Markdown scorecards for both `e_coli_core` and `iJO1366` are stored in `benchmarks/`.
+- CI (`.github/workflows/ci.yml`) validates formatting (`black`), linting (`ruff`), AST-verified `SKILLS.md` tool alignment, and all 70 `pytest` tests on Python 3.11 and 3.13.
