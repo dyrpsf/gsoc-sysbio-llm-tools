@@ -221,3 +221,44 @@ class TestMemoteReportParser:
         assert "error" not in parsed
         assert parsed["source"] == "memote_json"
         assert isinstance(parsed["issues"], list)
+
+    def test_parse_memote_report_handles_lowercase_and_per_entity_dicts(self):
+        sample = {
+            "tests": {
+                "test_egc": {
+                    "result": "failed",
+                    "metric": 1,
+                    "summary": "EGC found",
+                },
+                "test_met_formula": {
+                    "result": {
+                        "MNXM3": "failed",
+                        "MNXM6": "passed",
+                        "MNXM7": "warning",
+                        "MNXM8": "skipped",
+                    },
+                    "metric": {
+                        "MNXM3": 0.0,
+                        "MNXM6": 1.0,
+                        "MNXM7": 0.5,
+                        "MNXM8": 1.0,
+                    },
+                    "summary": "Missing formula",
+                },
+                "test_all_passed_dict": {
+                    "result": {"MNXM1": "passed", "MNXM2": "skipped"},
+                    "summary": "Should be ignored",
+                },
+            }
+        }
+        parsed = parse_memote_report(sample, max_items=5)
+        assert parsed["overall_status"] == "fail"
+        assert parsed["issue_count"] == 2
+
+        by_id = {i["id"]: i for i in parsed["issues"]}
+        assert by_id["test_egc"]["priority"] == "P1_EGC"
+        assert by_id["test_met_formula"]["affected_ids"] == ["MNXM3", "MNXM7"]
+        assert by_id["test_met_formula"]["total_affected"] == 2
+        assert by_id["test_met_formula"]["metric"] == {"MNXM3": 0.0, "MNXM7": 0.5}
+        assert "MNXM6" not in by_id["test_met_formula"]["affected_ids"]
+        assert "test_all_passed_dict" not in by_id
