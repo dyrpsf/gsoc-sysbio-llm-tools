@@ -1,0 +1,40 @@
+{
+  "report": {
+    "total_qc_tasks": 2,
+    "passed_qc_tasks": 2,
+    "pass_rate": 1.0,
+    "tasks": [
+      {
+        "task_id": "draft_01_ecoli_core_compound",
+        "status": "remediated",
+        "passed": true,
+        "iterations": 2,
+        "accepted_edits_count": 4,
+        "rejected_attempts_count": 0,
+        "compression": null,
+        "elapsed_seconds": 6.4155
+      },
+      {
+        "task_id": "draft_02_ijo1366_compound",
+        "status": "remediated",
+        "passed": true,
+        "iterations": 2,
+        "accepted_edits_count": 3,
+        "rejected_attempts_count": 0,
+        "compression": null,
+        "elapsed_seconds": 10.3385
+      }
+    ]
+  },
+  "telemetry": {
+    "model": "gemini-3.5-flash-lite",
+    "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "total_calls": 4,
+    "api_errors": 0,
+    "parse_failures": 0,
+    "last_error": null,
+    "prompt_tokens": 5149,
+    "completion_tokens": 628,
+    "total_tokens": 5777
+  }
+}

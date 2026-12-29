@@ -1,0 +1,29 @@
+{
+  "report": {
+    "total_qc_tasks": 2,
+    "passed_qc_tasks": 2,
+    "pass_rate": 1.0,
+    "tasks": [
+      {
+        "task_id": "draft_01_ecoli_core_compound",
+        "status": "remediated",
+        "passed": true,
+        "iterations": 3,
+        "accepted_edits_count": 3,
+        "rejected_attempts_count": 0,
+        "compression": null,
+        "elapsed_seconds": 0.3025
+      },
+      {
+        "task_id": "draft_02_ijo1366_compound",
+        "status": "remediated",
+        "passed": true,
+        "iterations": 3,
+        "accepted_edits_count": 3,
+        "rejected_attempts_count": 0,
+        "compression": null,
+        "elapsed_seconds": 7.5867
+      }
+    ]
+  }
+}

@@ -63,6 +63,15 @@ try:
     from sysbio_drylab.qc_feedback import compare_qc_reports as compare_qc_reports
     from sysbio_drylab.qc_feedback import detect_egcs as detect_egcs
     from sysbio_drylab.qc_feedback import run_model_qc as run_model_qc
+    from sysbio_drylab.remediate import (
+        build_compound_draft_benchmark_suite as build_compound_draft_benchmark_suite,
+    )
+    from sysbio_drylab.remediate import (
+        compute_reaction_bound_diff as compute_reaction_bound_diff,
+    )
+    from sysbio_drylab.remediate import load_metabolic_model as load_metabolic_model
+    from sysbio_drylab.remediate import remediate_sbml_file as remediate_sbml_file
+    from sysbio_drylab.remediate import save_metabolic_model as save_metabolic_model
 except ModuleNotFoundError as exc:
     if exc.name not in {
         "cobra",
@@ -73,6 +82,7 @@ except ModuleNotFoundError as exc:
         "sysbio_drylab.harness",
         "sysbio_drylab.llm_proposer",
         "sysbio_drylab.qc_feedback",
+        "sysbio_drylab.remediate",
     }:
         raise
 else:
@@ -111,4 +121,9 @@ else:
         "build_genome_scale_benchmark_suite",
         "export_evaluation_artifacts",
         "run_genome_scale_reference_benchmark",
+        "build_compound_draft_benchmark_suite",
+        "compute_reaction_bound_diff",
+        "load_metabolic_model",
+        "remediate_sbml_file",
+        "save_metabolic_model",
     ]

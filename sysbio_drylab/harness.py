@@ -77,6 +77,15 @@ def _collect_focus_reaction_ids(model: cobra.Model, qc_report: dict[str, Any]) -
     return focus
 
 
+def _egc_cycle_reaction_ids(qc_report: dict[str, Any]) -> set[str]:
+    """Return all reaction IDs currently participating in active P1_EGC cycles."""
+    rxns: set[str] = set()
+    for issue in qc_report.get("issues", []):
+        if issue.get("priority") == "P1_EGC":
+            rxns.update(issue.get("affected_ids", []))
+    return rxns
+
+
 def measure_context_compression(
     model: cobra.Model,
     qc_report: dict[str, Any],
@@ -251,6 +260,7 @@ class ClosedLoopDryLabHarness:
                 "egc_detected_final": bool(baseline_qc["metrics"]["egc"]["egc_detected"]),
                 "accepted_edits": [],
                 "rejected_attempts": [],
+                "iteration_logs": [],
                 "baseline_qc": baseline_qc,
                 "final_qc": baseline_qc,
                 "compression": compression_stats,
@@ -289,17 +299,34 @@ class ClosedLoopDryLabHarness:
 
             before_egcs = world.current_qc["metrics"]["egc"]["detected_count"]
             after_egcs = candidate_qc["metrics"]["egc"]["detected_count"]
+            before_egc_rxns = _egc_cycle_reaction_ids(world.current_qc)
+            after_egc_rxns = _egc_cycle_reaction_ids(candidate_qc)
+            edited_ids = {e["reaction_id"] for e in grounding["applied_edits"]}
+
             strict_egc_progress = (
                 after_egcs < before_egcs
                 and delta["growth_preserved"] is not False
                 and len(delta["new_regressions"]) == 0
             )
-            accepted = (delta["verdict"] == "accepted") or strict_egc_progress
+            cycle_eliminated_progress = (
+                before_egcs > 0
+                and after_egcs <= before_egcs
+                and bool(edited_ids & before_egc_rxns)
+                and not bool(edited_ids & after_egc_rxns)
+                and delta["growth_preserved"] is not False
+                and len(delta["new_regressions"]) == 0
+            )
+            accepted = (
+                (delta["verdict"] == "accepted")
+                or strict_egc_progress
+                or cycle_eliminated_progress
+            )
 
             if accepted:
                 working_model = candidate_model
                 world.current_qc = candidate_qc
                 world.accepted_edits.extend(grounding["applied_edits"])
+                world.tried_signatures.clear()
                 new_focus = _collect_focus_reaction_ids(working_model, candidate_qc)
                 world.compact_context = serialize_reactions_compact(working_model, new_focus)
                 world.iteration_logs.append(
