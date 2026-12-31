@@ -69,6 +69,36 @@ def _evaluate_test_result(
     return norm_scalar, raw_result_obj, None, 0
 
 
+def _summarize_entity_data(
+    raw_data: Any, affected_sample: list[str], max_items: int
+) -> dict[str, Any]:
+    """Extract context-bounded per-entity data (e.g., EGC cycle reactions)."""
+    if not isinstance(raw_data, dict):
+        return {}
+    details: dict[str, Any] = {}
+    for entity_id in affected_sample:
+        if entity_id not in raw_data:
+            continue
+        val = raw_data[entity_id]
+        if isinstance(val, list):
+            if not val:
+                continue
+            sample, total = truncate_ids([str(x) for x in val], max_items)
+            if total > max_items:
+                sample.append(f"...(+{total - max_items} more)")
+            details[entity_id] = sample
+        elif isinstance(val, dict):
+            if not val:
+                continue
+            sample, total = truncate_ids([str(k) for k in val.keys()], max_items)
+            if total > max_items:
+                sample.append(f"...(+{total - max_items} more)")
+            details[entity_id] = sample
+        elif val not in (None, ""):
+            details[entity_id] = val
+    return details
+
+
 def parse_memote_report(report_data: dict[str, Any], max_items: int = 5) -> dict[str, Any]:
     """Convert a raw MEMOTE JSON dict into the unified, context-safe QC schema."""
     issues: list[dict[str, Any]] = []
@@ -88,8 +118,12 @@ def parse_memote_report(report_data: dict[str, Any], max_items: int = 5) -> dict
         priority, default_severity = _classify_memote_priority(test_id, title)
         severity = "medium" if norm_status == "warning" else default_severity
 
+        affected_details: dict[str, Any] = {}
         if failing_ids is not None:
             affected_sample, total_affected = truncate_ids(failing_ids, max_items)
+            affected_details = _summarize_entity_data(
+                test_info.get("data"), affected_sample, max_items
+            )
             truncation_note = (
                 f"Per-entity result: {total_affected}/{result_dict_size} entries "
                 "failed/warned (passing entries omitted)."
@@ -142,6 +176,8 @@ def parse_memote_report(report_data: dict[str, Any], max_items: int = 5) -> dict
         }
         if truncation_note:
             issue_entry["context_note"] = truncation_note
+        if affected_details:
+            issue_entry["affected_details"] = affected_details
         issues.append(issue_entry)
 
     issues.sort(key=lambda item: PRIORITY_RANK.get(item["priority"], 99))

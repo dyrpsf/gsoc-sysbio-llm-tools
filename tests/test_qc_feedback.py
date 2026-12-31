@@ -262,3 +262,28 @@ class TestMemoteReportParser:
         assert by_id["test_met_formula"]["metric"] == {"MNXM3": 0.0, "MNXM7": 0.5}
         assert "MNXM6" not in by_id["test_met_formula"]["affected_ids"]
         assert "test_all_passed_dict" not in by_id
+
+    def test_parse_memote_report_surfaces_bounded_per_entity_data(self):
+        sample = {
+            "tests": {
+                "test_detect_energy_generating_cycles": {
+                    "title": "Erroneous Energy-generating Cycles",
+                    "summary": "This model makes ATP for free.",
+                    "result": {"MNXM3": "failed", "MNXM6": "passed"},
+                    "metric": {"MNXM3": 0.4, "MNXM6": 0.0},
+                    "data": {
+                        "MNXM3": ["ATPM", "free_atp", "R1", "R2", "R3"],
+                        "MNXM6": ["IGNORED_RXN"],
+                    },
+                }
+            }
+        }
+        parsed = parse_memote_report(sample, max_items=3)
+        assert parsed["overall_status"] == "fail"
+        issue = parsed["issues"][0]
+        assert issue["priority"] == "P1_EGC"
+        assert issue["affected_ids"] == ["MNXM3"]
+        assert issue["metric"] == {"MNXM3": 0.4}
+        assert issue["affected_details"] == {
+            "MNXM3": ["ATPM", "free_atp", "R1", "...(+2 more)"]
+        }
