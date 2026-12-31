@@ -65,7 +65,9 @@ All evaluation artifacts are exported in `benchmarks/`.
 | `e_coli_core` | `gemini-3.5-flash-lite` | **5/5 (100.0%)** | 3 | 3,249 | 0 / 0 | **199.6x–855.5x** (99.50%–99.88%) |
 | `iJO1366` (9.89 MB XML) | Offline Heuristic | **4/4 (100.0%)** | — | — | — | **5,960.6x–82,454.9x** (99.98%–100.0%) |
 | `iJO1366` (9.89 MB XML) | `gemini-3.5-flash-lite` | **4/4 (100.0%)** | 3 | 3,414 | 0 / 0 | **5,960.6x–82,454.9x** (99.98%–100.0%) |
-| `iJO1366` (9.89 MB XML) | `gemini-3.8-flash` (`low`) | 2/4 (50.0%) | 3 | 2,008 | 2 timeouts / 0 | **5,960.6x–82,454.9x** (99.98%–100.0%) |
+| `iJO1366` (9.89 MB XML) | `gemini-3.8-flash` (low) | 2/4 (50.0%) | 3 | 2,008 | 2 timeouts / 0 | 5,960.6x–82,454.9x (99.98%–100.0%) |
+| `compound_draft` (`e_coli_core` + `iJO1366`) | Offline Heuristic | 2/2 (100.0%) | — | — | — | 3 iters/task (0.30s / 7.59s) |
+| `compound_draft` (`e_coli_core` + `iJO1366`) | `gemini-3.5-flash-lite` | 2/2 (100.0%) | 4 | 5,777 | 0 / 0 | 2 iters/task (6.42s / 10.34s) |
 
 *Key finding:* Compressing 9.89 MB `iJO1366` SBML XML (~2.47M estimated tokens) down to 30–415 compact tokens enables lightweight models (`gemini-3.5-flash-lite`) to remediate genome-scale EGCs and `ATPM` defects in 1 iteration per task, whereas heavier thinking models can hit 90 s read timeouts even at `low` reasoning effort.
 
@@ -82,8 +84,9 @@ gsoc-sysbio-llm-tools/
 │   ├── adapters.py             # Stateful handler bridging core ops to FastMCP
 │   ├── benchmark.py            # 7-task e_coli_core mechanistic benchmark & grader
 │   ├── harness.py              # Closed-loop Detect-Propose-Patch-Reassess loop
-│   ├── llm_proposer.py         # Provider-agnostic OpenAI-compat LLM proposer & CLI
-│   └── genome_scale.py         # 2,583-reaction iJO1366 genome-scale stress suite
+│   ├── llm_proposer.py        # Provider-agnostic OpenAI-compat LLM proposer & CLI
+│   ├── genome_scale.py        # 2,583-reaction iJO1366 genome-scale stress suite
+│   └── remediate.py           # End-to-end SBML/JSON remediation CLI & compound draft suite
 ├── mcp-servers/
 │   ├── cobrapy-server/         # FastMCP server (8 tools; sse & stdio transport)
 │   └── memote-server/          # Lightweight FastMCP MEMOTE filter (no cobra dep)
@@ -96,7 +99,7 @@ gsoc-sysbio-llm-tools/
 │   ├── cytoscape/
 │   └── refinegems/
 ├── benchmarks/                 # Exported JSON reports & Markdown scorecards
-├── tests/                      # 70 automated pytest tests (CI on Python 3.11 & 3.13)
+├── tests/                     # 77 automated pytest tests (CI on Python 3.11 & 3.13)
 ├── docker-compose.yml          # Unified Docker stack (Neo4j, orchestrator, MCPs)
 └── pyproject.toml
 ```
@@ -118,9 +121,13 @@ pytest -v
 # Core e_coli_core oracle vs. lazy baseline calibration
 python -m sysbio_drylab.benchmark
 
-# Closed-loop heuristic remediation on e_coli_core & iJO1366
+# Closed-loop heuristic remediation on e_coli_core, iJO1366 & compound multi-defect drafts
 python -m sysbio_drylab.llm_proposer --heuristic --export-dir benchmarks
 python -m sysbio_drylab.genome_scale --measure-compression --export-dir benchmarks
+python -m sysbio_drylab.remediate --compound-suite --export-dir benchmarks
+
+# Remediate an external SBML/JSON model file (.xml, .sbml, .xml.gz, .json) without mutating the input
+python -m sysbio_drylab.remediate --input draft.xml.gz --output repaired.xml --report-out audit.json
 ```
 
 ### 3. Run Live LLM Evaluation (Gemini, OpenAI, or Local Ollama)
@@ -129,6 +136,7 @@ python -m sysbio_drylab.genome_scale --measure-compression --export-dir benchmar
 export GEMINI_API_KEY="your-key"
 python -m sysbio_drylab.llm_proposer --live --export-dir benchmarks
 python -m sysbio_drylab.genome_scale --live --measure-compression --export-dir benchmarks
+python -m sysbio_drylab.remediate --compound-suite --live --export-dir benchmarks
 
 # Local Ollama example
 export LLM_API_KEY="ollama"
@@ -154,10 +162,11 @@ See `QUICKSTART.md` for additional Docker and Neo4j configuration details.
 - [x] Dual-mode FastMCP migration (`cobrapy-mcp` + lightweight `memote-mcp`) with verified Docker builds
 - [x] CI-grounded `SKILLS.md` workflow guides (`cobrapy`, `memote`, `neo4jsbml`)
 - [x] Objective COBRApy benchmarks (`e_coli_core` + `iJO1366`) and closed-loop LLM harness
+- [x] End-to-end SBML/JSON file remediation CLI (`sysbio_drylab.remediate`) & shadowed multi-EGC compound draft suite
 - [ ] Uncurated draft SBML benchmark fixtures (CarveMe / BiGG draft reconstructions)
 - [ ] MCP wrappers for CarveMe (async reconstruction), refineGEMs (curation), and Cytoscape (visualization)
 
 ## Notes
 
-- Reproducible JSON reports and Markdown scorecards for both `e_coli_core` and `iJO1366` are stored in `benchmarks/`.
-- CI (`.github/workflows/ci.yml`) validates formatting (`black`), linting (`ruff`), AST-verified `SKILLS.md` tool alignment, and all 70 `pytest` tests on Python 3.11 and 3.13.
+- Reproducible JSON reports and Markdown scorecards for `e_coli_core`, `iJO1366`, and compound multi-defect drafts are stored in `benchmarks/`.
+- CI (`.github/workflows/ci.yml`) validates formatting (`black`), linting (`ruff`), AST-verified `SKILLS.md` tool alignment, and all 77 `pytest` tests on Python 3.11 and 3.13.
